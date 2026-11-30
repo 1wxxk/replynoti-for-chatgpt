@@ -31,7 +31,7 @@ Only the current Windows 11 Korean x64 host is available for direct testing duri
 ## Smart notification regression tests
 
 - While generating, type a draft for more than the completion grace period: no completion notification before the current reply's completion indicators are present.
-- Focused window, idle below threshold: hold verified completion; send once the threshold is reached or focus moves away.
+- Smart mode: a freshly verified matching completed turn in the foreground is dropped regardless of idle time. A separately observed foreground transcript with a different uniquely selected sidebar title is treated as another view after the existing 600 ms stability gate. Unknown identity falls back to the existing idle policy.
 - New generation or conversation change while held: discard the stale alert.
 - Background-only mode skips focused completions; Always ignores focus. Test notifications bypass the timing rule.
 - A previously completed turn must not be mistaken for the current response.
@@ -85,3 +85,7 @@ The branded WPF setup UI uses the settings application's light/dark palette, rou
 ## Beta.11 icon rendering
 
 The dimensional SVG master is used at 40 px and above, including the 512 px installer logo and 256 px app/notification PNG. The simplified, thicker-stroke SVG is rendered directly at 16, 20, 24, and 32 px for small Windows ICO frames. The reproducible Build-Icons.ps1 pipeline synchronizes the app and installer assets. Both masters were audited and the resulting ICO frames visually checked. Additional independent-PC and display-scaling validation remains pending.
+
+## Beta.12 conversation-aware smart notifications
+
+Matching UIA transcript and user-turn runtime IDs suppress notifications in Smart mode, even after the idle threshold. Different foreground views require distinct transcript IDs and different uniquely selected sidebar titles. These are transient view identifiers, not persistent ChatGPT conversation IDs. Hidden conversations are not monitored independently; switching away mid-generation can cause a missed notification. Always and Background-only retain their earlier policies. The General settings update button opens GitHub Releases (including prereleases) for manual download. External startup registrations are preserved during settings saves and managed installed upgrades; use the external startup manager to disable them. Independent-PC and live multi-window testing remain pending.

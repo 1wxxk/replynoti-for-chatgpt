@@ -159,10 +159,8 @@ impl Config {
         }
     }
 }
-pub fn startup(root: &Path) -> bool {
-    let exe = root.join("replynoti.exe");
-    let expected = format!("\"{}\" --run", exe.display());
-    startup_value().as_deref() == Some(expected.as_str())
+pub fn startup(_root: &Path) -> bool {
+    startup_value().is_some()
 }
 fn startup_value() -> Option<String> {
     let sub = wide(r"Software\Microsoft\Windows\CurrentVersion\Run");
@@ -189,8 +187,16 @@ fn startup_value() -> Option<String> {
 }
 pub fn set_startup(root: &Path, on: bool) -> std::result::Result<(), String> {
     let expected = format!("\"{}\" --run", root.join("replynoti.exe").display());
-    if startup_value().is_some_and(|v| v != expected) {
-        return Err("Unexpected existing startup registration.".into());
+    // Preserve an externally managed registration unless the user explicitly disables it.
+    match startup_value() {
+        Some(_) if on => return Ok(()),
+        None if !on => return Ok(()),
+        Some(v) if v != expected => {
+            return Err(
+                "Startup is managed externally. Disable it in your startup manager.".into(),
+            );
+        }
+        _ => {}
     }
     let sub = wide(r"Software\Microsoft\Windows\CurrentVersion\Run");
     let n = wide("ReplyNoti");

@@ -942,6 +942,30 @@ enum Delivery {
     Hold,
     Drop,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConversationView {
+    Same,
+    DifferentView,
+    Unknown,
+}
+
+fn conversation_delivery(
+    mode: &str,
+    focused: Option<bool>,
+    idle: Option<u32>,
+    threshold: u32,
+    view: ConversationView,
+) -> Delivery {
+    if mode == "smart" && focused == Some(true) {
+        match view {
+            ConversationView::Same => return Delivery::Drop,
+            ConversationView::DifferentView => return Delivery::Send,
+            ConversationView::Unknown => {}
+        }
+    }
+    delivery(mode, focused, idle, threshold)
+}
+
 fn delivery(mode: &str, focused: Option<bool>, idle_ms: Option<u32>, threshold: u32) -> Delivery {
     match (mode, focused) {
         ("always", _) | (_, Some(false)) => Delivery::Send,
@@ -1063,9 +1087,23 @@ struct FocusGate {
     background: Option<(usize, Instant)>,
 }
 impl FocusGate {
+    #[cfg(test)]
     fn decide(&mut self, config: &settings::Config, activity: Activity, now: Instant) -> Delivery {
+        self.decide_with_view(config, activity, now, ConversationView::Unknown)
+    }
+    fn decide_with_view(
+        &mut self,
+        config: &settings::Config,
+        activity: Activity,
+        now: Instant,
+        view: ConversationView,
+    ) -> Delivery {
         let focused = activity.reason.focused();
-        if focused == Some(false) {
+        let background = focused == Some(false)
+            || (config.notification_mode == "smart"
+                && focused == Some(true)
+                && view == ConversationView::DifferentView);
+        if background {
             if !self
                 .background
                 .is_some_and(|(h, _)| h == activity.foreground)
@@ -1075,14 +1113,15 @@ impl FocusGate {
         } else {
             self.background = None;
         }
-        let result = delivery(
+        let result = conversation_delivery(
             &config.notification_mode,
             focused,
             activity.idle,
             config.idle_seconds,
+            view,
         );
         if config.notification_mode != "always"
-            && focused == Some(false)
+            && background
             && result == Delivery::Send
             && !self
                 .background
@@ -1098,17 +1137,60 @@ fn focus_decision(
     root: &Path,
     h: usize,
     gate: &mut FocusGate,
+    observer: &Observer,
+    completed: &Identity,
     config: &settings::Config,
     stage: &str,
     record: bool,
 ) -> Delivery {
     let activity = user_activity(h);
-    let result = gate.decide(config, activity, Instant::now());
+    // Runtime IDs are view-local, not durable conversation IDs. Only compare
+    // freshly observed anchors; an absent anchor is not evidence of another chat.
+    let view = if config.notification_mode == "smart"
+        && activity.reason.focused() == Some(true)
+        && activity.foreground != 0
+    {
+        let current = observer.context(activity.foreground).ok().flatten();
+        use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+        if unsafe { GetForegroundWindow() }.0 as usize != activity.foreground {
+            return Delivery::Hold;
+        }
+        match current {
+            Some(a) if a.meta.id == *completed => ConversationView::Same,
+            // A separate official ChatGPT window with a verified transcript
+            // is a different displayed view, but runtime IDs do not prove
+            // logical chat identity across duplicated windows.
+            Some(a)
+                if activity.foreground != h
+                    && matches!(
+                        activity.reason,
+                        FocusReason::SameProcess | FocusReason::OfficialApp
+                    )
+                    && a.meta.id.transcript != completed.transcript
+                    && clicks::selected_title(observer, h)
+                        .zip(clicks::selected_title(observer, activity.foreground))
+                        .is_some_and(|(source, current)| source != current) =>
+            {
+                ConversationView::DifferentView
+            }
+            _ => ConversationView::Unknown,
+        }
+    } else {
+        ConversationView::Unknown
+    };
+    if config.notification_mode == "smart"
+        && activity.reason.focused() == Some(true)
+        && unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as usize
+            != activity.foreground
+    {
+        return Delivery::Hold;
+    }
+    let result = gate.decide_with_view(config, activity, Instant::now(), view);
     if record || result != Delivery::Hold {
         log(
             root,
             &format!(
-                "FOCUS stage={stage} mode={} reason={:?} decision={result:?}",
+                "FOCUS stage={stage} mode={} reason={:?} view={view:?} decision={result:?}",
                 config.notification_mode, activity.reason
             ),
         );
@@ -1139,7 +1221,7 @@ fn monitor(root: &Path, o: &Observer, shadow: bool, limit: Option<Duration>) -> 
     log(
         root,
         &format!(
-            "START mode={} pid={} v0.1.0-beta.11",
+            "START mode={} pid={} v0.1.0-beta.12",
             if shadow { "shadow" } else { "production" },
             std::process::id()
         ),
@@ -1241,6 +1323,8 @@ fn monitor(root: &Path, o: &Observer, shadow: bool, limit: Option<Duration>) -> 
                     root,
                     h,
                     &mut d.focus,
+                    o,
+                    &d.id,
                     &config,
                     "candidate",
                     event == Event::Complete,
@@ -1302,7 +1386,16 @@ fn monitor(root: &Path, o: &Observer, shadow: bool, limit: Option<Duration>) -> 
                                 })
                                 && o.observe(h).ok().flatten().is_some_and(|s| !s.busy);
                             let latest = settings::Config::load(root);
-                            match focus_decision(root, h, &mut d.focus, &latest, "prepare", true) {
+                            match focus_decision(
+                                root,
+                                h,
+                                &mut d.focus,
+                                o,
+                                &d.id,
+                                &latest,
+                                "prepare",
+                                true,
+                            ) {
                                 Delivery::Hold => {
                                     state.deferred = Some(d);
                                     continue;
@@ -1339,7 +1432,16 @@ fn monitor(root: &Path, o: &Observer, shadow: bool, limit: Option<Duration>) -> 
                                         log(root, "NOTIFICATION_FINAL_CANCEL");
                                         return Delivery::Drop;
                                     }
-                                    focus_decision(root, h, &mut d.focus, &latest, "show", true)
+                                    focus_decision(
+                                        root,
+                                        h,
+                                        &mut d.focus,
+                                        o,
+                                        &d.id,
+                                        &latest,
+                                        "show",
+                                        true,
+                                    )
                                 },
                             );
                             match result {
@@ -1824,6 +1926,38 @@ mod tests {
             Delivery::Send
         );
         assert_eq!(delivery("always", None, None, 10), Delivery::Send);
+    }
+    #[test]
+    fn conversation_smart_policy() {
+        use ConversationView::*;
+        assert_eq!(
+            conversation_delivery("smart", Some(true), Some(60000), 10, Same),
+            Delivery::Drop
+        );
+        assert_eq!(
+            conversation_delivery("smart", Some(true), Some(0), 10, DifferentView),
+            Delivery::Send
+        );
+        assert_eq!(
+            conversation_delivery("smart", Some(true), Some(0), 10, Unknown),
+            Delivery::Hold
+        );
+        assert_eq!(
+            conversation_delivery("smart", Some(true), Some(10000), 10, Unknown),
+            Delivery::Send
+        );
+        assert_eq!(
+            conversation_delivery("background", Some(true), Some(60000), 10, DifferentView),
+            Delivery::Drop
+        );
+        assert_eq!(
+            conversation_delivery("always", Some(true), Some(0), 10, Same),
+            Delivery::Send
+        );
+        assert_eq!(
+            conversation_delivery("smart", Some(false), None, 10, Unknown),
+            Delivery::Send
+        );
     }
     #[test]
     fn focus_recognizes_owned_and_other_official_windows() {

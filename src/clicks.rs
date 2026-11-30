@@ -68,6 +68,16 @@ fn target(o: &Observer, h: usize) -> Option<Target> {
         rid: r.rid.clone(),
     })
 }
+// Used only as corroboration for a different foreground view, not as chat ID.
+pub(super) fn selected_title(o: &Observer, h: usize) -> Option<String> {
+    let rows = rows(o, h).ok()?;
+    let mut selected = rows.iter().filter(|row| row.selected);
+    let row = selected.next()?;
+    if selected.next().is_some() || rows.iter().filter(|r| r.title == row.title).count() != 1 {
+        return None;
+    }
+    Some(row.title.clone())
+}
 fn matching<'a>(rows: &'a [Row], t: &Target) -> Option<&'a Row> {
     let mut candidates = rows.iter().filter(|r| r.title == t.title);
     let r = candidates.next()?;

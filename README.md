@@ -19,9 +19,9 @@ ChatGPT Chat에 질문한 뒤 답변이 끝날 때까지 기다릴 필요 없습
 
 ## 다운로드
 
-[**Windows 설치형 EXE (권장)**](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.11/ReplyNoti-Setup-x64.exe) · [포터블 ZIP](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.11/ReplyNoti-Portable-x64.zip) · [릴리스 노트](https://github.com/1wxxk/replynoti-for-chatgpt/releases/tag/v0.1.0-beta.11)
+[**Windows 설치형 EXE (권장)**](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.12/ReplyNoti-Setup-x64.exe) · [포터블 ZIP](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.12/ReplyNoti-Portable-x64.zip) · [릴리스 노트](https://github.com/1wxxk/replynoti-for-chatgpt/releases/tag/v0.1.0-beta.12)
 
-Windows 11 x64용 비공식 베타입니다. 코드 서명되지 않았으므로 Windows 보안 경고가 나타나거나 실행이 차단될 수 있습니다. [SHA-256](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.11/SHA256SUMS.txt)으로 무결성을 확인하고 시스템 보안 정책을 준수하세요. 일반 사용자는 Rust나 Node.js 설치가 필요 없습니다.
+Windows 11 x64용 비공식 베타입니다. 코드 서명되지 않았으므로 Windows 보안 경고가 나타나거나 실행이 차단될 수 있습니다. [SHA-256](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.12/SHA256SUMS.txt)으로 무결성을 확인하고 시스템 보안 정책을 준수하세요. 일반 사용자는 Rust나 Node.js 설치가 필요 없습니다.
 
 ## 화면 미리보기
 
@@ -64,7 +64,7 @@ Windows 11 x64용 비공식 베타입니다. 코드 서명되지 않았으므로
 | 기능 | 설명 |
 | --- | --- |
 | 응답 완료 알림 | 추적 중인 답변의 완료 표시가 확인되면 Windows 알림 표시 |
-| 스마트 알림 | 기본값: 백그라운드에서는 즉시 알림, 활성 창에서는 마지막 PC 입력 이후 10초까지 보류 |
+| 스마트 알림 | 기본값: 완료된 대화 화면에서는 차단, 백그라운드나 다른 화면에서는 알림, 식별 불확실 시 자리 비움 기준 적용 |
 | 응답 미리보기 | 50, 100, 150 UTF-16 단위 중 선택, 기본 활성화 |
 | 알림 클릭 | 안전하게 식별할 수 있는 경우 원래 대화로 이동 |
 | 알림음 | Windows 기본음, 사용자 지정 WAV, 무음 |
@@ -87,7 +87,7 @@ Windows 11 x64용 비공식 베타입니다. 코드 서명되지 않았으므로
 
 ### 알림 조건
 
-- **스마트 알림(기본값):** ChatGPT 창이 비활성화되어 있으면 즉시 알립니다. 활성 창이라면 마지막 PC 입력 이후 선택한 시간(10초, 30초, 1분, 3분)이 지나거나 다른 창으로 전환할 때까지 완료 알림을 보류합니다. 새 응답 생성, 대화 전환 또는 5분 경과 시 보류된 알림은 폐기합니다.
+- **스마트 알림(기본값):** 완료된 응답이 현재 활성 화면에서 확인되면 알림을 차단합니다. 백그라운드나 다른 감지된 ChatGPT 화면에서는 알립니다. 화면 식별이 불확실하면 기존 자리 비움 기준(10초, 30초, 1분, 3분)을 적용합니다. UIA 화면 ID는 영구 대화 ID가 아니므로 숨겨진 대화의 완료는 감지하지 못할 수 있습니다. 일반 설정의 업데이트 확인 버튼은 GitHub 릴리스 목록을 엽니다(베타 포함, 수동 설치). 새 응답 생성, 대화 전환 또는 5분 경과 시 보류된 알림은 폐기합니다.
 - **항상 알림:** 창 활성화 여부와 관계없이 완료 알림을 보냅니다.
 - **백그라운드에서만:** 해당 ChatGPT 창이 활성화된 경우 알림을 생략합니다.
 

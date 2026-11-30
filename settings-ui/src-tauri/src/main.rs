@@ -69,6 +69,15 @@ async fn test_notification()->Result<(),String>{
  if status.success(){Ok(())}else{Err("Windows notification test failed.".into())}
  }).await.map_err(|_|"Notification test failed".to_string())?
 }
+#[tauri::command]
+fn open_updates()->Result<(),String>{
+ use windows::Win32::{Foundation::HWND,UI::{Shell::ShellExecuteW,WindowsAndMessaging::SW_SHOWNORMAL}};
+ let action=wide("open");
+ let url=wide("https://github.com/1wxxk/replynoti-for-chatgpt/releases");
+ let result=unsafe{ShellExecuteW(Some(HWND::default()),PCWSTR(action.as_ptr()),PCWSTR(url.as_ptr()),PCWSTR::null(),PCWSTR::null(),SW_SHOWNORMAL)};
+ if result.0 as isize <= 32 {return Err("Could not open GitHub releases.".into())}
+ Ok(())
+}
 fn main(){
- tauri::Builder::default().plugin(tauri_plugin_dialog::init()).invoke_handler(tauri::generate_handler![load_settings,save_settings,import_asset,test_notification]).run(tauri::generate_context!()).expect("settings window");
+ tauri::Builder::default().plugin(tauri_plugin_dialog::init()).invoke_handler(tauri::generate_handler![load_settings,save_settings,import_asset,test_notification,open_updates]).run(tauri::generate_context!()).expect("settings window");
 }

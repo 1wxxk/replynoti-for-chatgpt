@@ -19,9 +19,9 @@ Start a reply, switch to another task, and let ReplyNoti tell you when generatio
 
 ## Download
 
-[**Windows Setup EXE (recommended)**](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.11/ReplyNoti-Setup-x64.exe) · [Portable ZIP](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.11/ReplyNoti-Portable-x64.zip) · [Release notes](https://github.com/1wxxk/replynoti-for-chatgpt/releases/tag/v0.1.0-beta.11)
+[**Windows Setup EXE (recommended)**](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.12/ReplyNoti-Setup-x64.exe) · [Portable ZIP](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.12/ReplyNoti-Portable-x64.zip) · [Release notes](https://github.com/1wxxk/replynoti-for-chatgpt/releases/tag/v0.1.0-beta.12)
 
-Experimental Windows 11 x64 beta. Unsigned: Windows may warn or block execution. Verify [SHA-256 checksums](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.11/SHA256SUMS.txt) and respect your system security policy. No Rust or Node.js installation is needed.
+Experimental Windows 11 x64 beta. Unsigned: Windows may warn or block execution. Verify [SHA-256 checksums](https://github.com/1wxxk/replynoti-for-chatgpt/releases/download/v0.1.0-beta.12/SHA256SUMS.txt) and respect your system security policy. No Rust or Node.js installation is needed.
 
 ## Preview
 
@@ -62,7 +62,7 @@ App files and settings stay in the extracted folder. The first launch registers 
 | Feature | Description |
 | --- | --- |
 | Completion notifications | Native Windows toast after the tracked reply's completion indicators are confirmed |
-| Smart notifications | Default: notify immediately in the background, or defer while ChatGPT is focused until 10 seconds since the last PC input |
+| Smart notifications | Default: suppress the completed view, notify in the background or a different detected view, and use idle fallback when uncertain |
 | Reply preview | Optional 50, 100 or 150 UTF-16 units; on by default |
 | Click to open | Return to the original conversation when it can be safely identified |
 | Notification sound | Windows default, custom WAV, or silent |
@@ -85,7 +85,7 @@ Select **Save changes** to apply preferences. Only import assets you have permis
 
 ### Notification timing
 
-- **Smart (default):** send when the ChatGPT window is in the background, or when it is focused and the PC has been idle for the chosen threshold (10, 30, 60 or 180 seconds). A verified completion is held until eligible; a new generation, conversation change or five-minute expiry discards the held alert.
+- **Smart (default):** suppress when the completed turn is verified in the foreground; notify in the background or a different detected ChatGPT view. If the view is uncertain, use the existing idle threshold (10, 30, 60 or 180 seconds). View IDs are not durable chat IDs; completion in a hidden conversation may not be detected. General settings includes a button to open the GitHub releases page, including beta releases (manual installation). A verified completion is held until eligible; a new generation, conversation change or five-minute expiry discards the held alert.
 - **Always:** send verified completions regardless of focus.
 - **Background only:** skip alerts when the corresponding ChatGPT window is focused.
 

@@ -35,7 +35,7 @@ function Assert-Registration {
  $shortcut=(New-Object -ComObject WScript.Shell).CreateShortcut($link)
  if($shortcut.TargetPath -ne $dest){throw 'Existing shortcut belongs to a different installation.'}
  $run=(Get-ItemProperty $runKey -ErrorAction SilentlyContinue).ReplyNoti
- if($run -and $run -ne $expectedRun){throw 'Startup registration belongs to another installation.'}
+ if($Portable -and $run -and $run -ne $expectedRun){throw 'Startup registration belongs to another installation.'}
  if(Test-Path $arp){
   $loc=(Get-ItemProperty $arp).InstallLocation
   if($Portable -or $loc -ne $root){throw 'Existing Windows app registration belongs to a different installation.'}
@@ -46,7 +46,7 @@ function Register-Uninstall {
  $u=Join-Path $root 'Uninstall.exe'
  if(!(Test-Path $u)){return}
  New-Item -Path $arp -Force|Out-Null
- $properties=@{DisplayName='ReplyNoti';DisplayVersion='0.1.0-beta.11';Publisher='ReplyNoti contributors';InstallLocation=$root;DisplayIcon=(Join-Path $root 'replynoti.ico');UninstallString=('"'+$u+'"');QuietUninstallString=('"'+$u+'" /S');URLInfoAbout='https://github.com/1wxxk/replynoti-for-chatgpt'}
+ $properties=@{DisplayName='ReplyNoti';DisplayVersion='0.1.0-beta.12';Publisher='ReplyNoti contributors';InstallLocation=$root;DisplayIcon=(Join-Path $root 'replynoti.ico');UninstallString=('"'+$u+'"');QuietUninstallString=('"'+$u+'" /S');URLInfoAbout='https://github.com/1wxxk/replynoti-for-chatgpt'}
  foreach($k in $properties.Keys){New-ItemProperty -Path $arp -Name $k -Value $properties[$k] -PropertyType String -Force|Out-Null}
  foreach($k in @('NoModify','NoRepair')){New-ItemProperty -Path $arp -Name $k -Value 1 -PropertyType DWord -Force|Out-Null}
 }
@@ -70,7 +70,9 @@ if(Test-Path $marker){
   if($running.Count){New-Item -ItemType File -Path (Join-Path $root 'stop.flag') -Force|Out-Null;foreach($process in $running){if(!$process.WaitForExit(15000)){throw 'Close ReplyNoti and retry the update.'}}}
   foreach($n in $files.Keys){$target=Join-Path $root $n;if(Test-Path $target){Move-Item -LiteralPath $target -Destination (Join-Path $backup $n)};$swapped+=$n;Move-Item -LiteralPath (Join-Path $stage $n) -Destination $target}
   Register-Uninstall
-  if($AutoStart){New-ItemProperty -Path $runKey -Name $runName -Value $expectedRun -PropertyType String -Force|Out-Null}
+  $currentRun=(Get-ItemProperty $runKey -ErrorAction SilentlyContinue).ReplyNoti
+  if($currentRun -and $currentRun -ne $expectedRun){Write-Output 'Preserving externally managed startup registration.'}
+  elseif($AutoStart){New-ItemProperty -Path $runKey -Name $runName -Value $expectedRun -PropertyType String -Force|Out-Null}
   elseif($NoAutoStart){Remove-ItemProperty -LiteralPath $runKey -Name $runName -ErrorAction SilentlyContinue}
   Remove-Item -LiteralPath (Join-Path $root 'stop.flag') -ErrorAction SilentlyContinue
   if(!$NoStart){Start-Process -FilePath $dest -ArgumentList '--run' -WorkingDirectory $root}
